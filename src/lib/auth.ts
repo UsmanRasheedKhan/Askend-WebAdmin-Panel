@@ -86,11 +86,10 @@ export async function getSession(): Promise<AuthSession | null> {
     const adminUser: AdminUser = {
       id: data.session.user.id,
       email: data.session.user.email || '',
-      name: 'Admin',
+      full_name: 'Admin',
       role: 'super_admin',
-      status: 'active',
+      is_active: true,
       created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
     };
 
     return {

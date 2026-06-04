@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -38,7 +38,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 
 type UserRow = SurveyUser & { user_id?: string; total_reports?: number };
 
-export default function UsersPage() {
+function UsersPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [page, setPage] = useState(1);
@@ -225,8 +225,7 @@ export default function UsersPage() {
                       <TableHead>Role</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Wallet</TableHead>
-                      <TableHead>Joined</TableHead>
-                      {appliedRole === 'creator' && <TableHead>Reports</TableHead>}
+                      <TableHead>Reports</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -246,10 +245,7 @@ export default function UsersPage() {
                           </Badge>
                         </TableCell>
                         <TableCell>{formatCurrency(user.wallet_balance, settings?.currency)}</TableCell>
-                        <TableCell className="text-sm">{formatDate(user.created_at)}</TableCell>
-                        {appliedRole === 'creator' && (
-                          <TableCell className="text-center">{user.total_reports}</TableCell>
-                        )}
+                        <TableCell className="text-center">{user.total_reports || 0}</TableCell>
                         <TableCell className="text-right">
                           <DropdownMenu>
                             <DropdownMenuTrigger>
@@ -274,9 +270,14 @@ export default function UsersPage() {
                                   </DropdownMenuItem>
                                 </>
                               )}
-                              {user.status !== 'active' && (
+                              {user.status === 'blocked' && (
                                 <DropdownMenuItem className="text-green-600" onClick={() => handleUserStatusChange(user, 'active')}>
                                   Unblock User
+                                </DropdownMenuItem>
+                              )}
+                              {user.status === 'suspended' && (
+                                <DropdownMenuItem className="text-green-600" onClick={() => handleUserStatusChange(user, 'active')}>
+                                  End Suspension
                                 </DropdownMenuItem>
                               )}
                             </DropdownMenuContent>
@@ -327,5 +328,13 @@ export default function UsersPage() {
         </Card>
       </div>
     </DashboardLayout>
+  );
+}
+
+export default function UsersPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <UsersPageContent />
+    </Suspense>
   );
 }

@@ -9,13 +9,25 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '10');
+    const status = searchParams.get('status');
+    const search = searchParams.get('search');
+
+    // Apply status filter
+    if (status && status !== 'all') {
+      query = query.eq('status', status);
+    }
+
+    // Apply search filter
+    if (search) {
+      query = query.ilike('title', `%${search}%`);
+    }
 
     if (page && limit) {
       const start = (page - 1) * limit;
       query = query.range(start, start + limit - 1);
-    } else {
-      query = query.order('created_at', { ascending: false });
     }
+
+    query = query.order('created_at', { ascending: false });
 
     const { data, error, count } = await query;
 

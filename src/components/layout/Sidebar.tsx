@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useState } from 'react';
 import { cn } from '@/utils';
 import { NAVIGATION_ITEMS } from '@/constants';
 import {
@@ -42,14 +43,23 @@ export function Sidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuthStore();
   const { data: settings } = usePlatformSettings();
+  const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({});
+  
   const platformName = settings?.platform_name || 'Survey Admin';
   const platformInitials = platformName
     .split(' ')
     .filter(Boolean)
-    .map((word) => word[0])
+    .map((word: string) => word[0])
     .join('')
     .slice(0, 2)
     .toUpperCase();
+
+  const toggleMenu = (href: string) => {
+    setExpandedMenus((prev) => ({
+      ...prev,
+      [href]: !prev[href],
+    }));
+  };
 
   return (
     <div className="flex h-full flex-col gap-4 border-r bg-background px-4 py-6">
@@ -62,25 +72,65 @@ export function Sidebar() {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 space-y-2">
-        {NAVIGATION_ITEMS.map((item) => {
+      <nav className="flex-1 space-y-2 overflow-y-auto">
+        {NAVIGATION_ITEMS.map((item: any) => {
           const IconComponent = iconMap[item.icon as string];
           const isActive = pathname.startsWith(item.href);
+          const isExpanded = expandedMenus[item.href];
+          const hasSubmenu = item.submenu && item.submenu.length > 0;
 
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                isActive
-                  ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/20 dark:text-orange-400'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+            <div key={item.href}>
+              <div
+                className={cn(
+                  'flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                  isActive
+                    ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/20 dark:text-orange-400'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                )}
+              >
+                <Link href={item.href} className="flex items-center gap-3 flex-1">
+                  {IconComponent && <IconComponent className="h-4 w-4" />}
+                  <span>{item.label}</span>
+                </Link>
+                {hasSubmenu && (
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      toggleMenu(item.href);
+                    }}
+                    className="ml-auto"
+                  >
+                    <ChevronDown
+                      className={cn('h-4 w-4 transition-transform', isExpanded ? 'rotate-180' : '')}
+                    />
+                  </button>
+                )}
+              </div>
+
+              {/* Submenu */}
+              {hasSubmenu && isExpanded && (
+                <div className="ml-4 space-y-1 border-l border-muted pl-3">
+                  {item.submenu.map((subitem: any) => {
+                    const isSubActive = pathname === subitem.href || pathname.startsWith(subitem.href + '/');
+                    return (
+                      <Link
+                        key={subitem.href}
+                        href={subitem.href}
+                        className={cn(
+                          'block rounded-lg px-3 py-2 text-sm transition-colors',
+                          isSubActive
+                            ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/20 dark:text-orange-400'
+                            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                        )}
+                      >
+                        {subitem.label}
+                      </Link>
+                    );
+                  })}
+                </div>
               )}
-            >
-              {IconComponent && <IconComponent className="h-4 w-4" />}
-              <span>{item.label}</span>
-            </Link>
+            </div>
           );
         })}
       </nav>

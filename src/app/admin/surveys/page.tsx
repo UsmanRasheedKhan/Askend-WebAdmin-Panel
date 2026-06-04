@@ -40,9 +40,11 @@ import { toast } from 'sonner';
 export default function SurveysPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'draft' | 'published' | 'downed'>('all');
   const { data, isLoading } = useSurveys({ 
     page, 
     limit: PAGINATION_LIMITS.DEFAULT,
+    status: statusFilter === 'all' ? undefined : statusFilter,
     search: search || undefined
   });
   const { data: settings } = usePlatformSettings();
@@ -71,8 +73,8 @@ export default function SurveysPage() {
           <CardHeader>
             <CardTitle className="text-lg">Filters</CardTitle>
           </CardHeader>
-          <CardContent className="flex gap-2">
-            <div className="relative flex-1">
+          <CardContent className="flex flex-wrap gap-2">
+            <div className="relative flex-1 min-w-[200px]">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search by title..."
@@ -81,7 +83,16 @@ export default function SurveysPage() {
                 className="pl-10"
               />
             </div>
-            <Button variant="outline">All Statuses</Button>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as any)}
+              className="rounded-md border px-2 py-1 text-sm"
+            >
+              <option value="all">All Statuses</option>
+              <option value="draft">Draft</option>
+              <option value="published">Published</option>
+              <option value="downed">Suspended</option>
+            </select>
           </CardContent>
         </Card>
 
@@ -118,7 +129,7 @@ export default function SurveysPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {data?.data?.map((survey) => {
+                    {data?.data?.map((survey: any) => {
                       const responsesCollected = (survey as any).responses_colleted ?? (survey as any).responses_count ?? 0;
                       const totalResponses = (survey as any).total_responses ?? survey.target_responses ?? 0;
 
@@ -199,17 +210,6 @@ export default function SurveysPage() {
                                   Restore Survey
                                 </DropdownMenuItem>
                               )}
-                              <DropdownMenuItem
-                                className="text-red-600"
-                                onClick={() =>
-                                  deleteSurveyMutation.mutate(survey.id, {
-                                    onSuccess: () => toast.success('Survey deleted successfully.'),
-                                    onError: (error) => toast.error(error instanceof Error ? error.message : 'Unable to delete survey'),
-                                  })
-                                }
-                              >
-                                Delete Survey
-                              </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </TableCell>

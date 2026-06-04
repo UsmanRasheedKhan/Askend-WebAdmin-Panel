@@ -3,10 +3,10 @@ import { NextRequest, NextResponse } from 'next/server';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { surveyId: string } }
+  { params }: { params: Promise<{ surveyId: string }> }
 ) {
   try {
-    const surveyId = params.surveyId;
+    const { surveyId } = await params;
 
     if (!surveyId) {
       return NextResponse.json(

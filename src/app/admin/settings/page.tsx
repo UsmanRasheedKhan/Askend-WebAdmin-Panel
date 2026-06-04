@@ -19,12 +19,12 @@ export default function SettingsPage() {
   const updateAdminUserMutation = useUpdateAdminUserMutation();
   const updateSettingsMutation = useUpdateSettingsMutation();
   
-  const [platformName, setPlatformName] = useState('Survey Platform');
-  const [currency, setCurrency] = useState('PKR');
-  const [stripeKey, setStripeKey] = useState('');
-  const [platformFee, setPlatformFee] = useState('10');
-  const [reportThreshold, setReportThreshold] = useState('25');
-  const [suspensionThreshold, setSuspensionThreshold] = useState('3');
+  const [platformName, setPlatformName] = useState<string>('Survey Platform');
+  const [currency, setCurrency] = useState<string>('PKR');
+  const [stripeKey, setStripeKey] = useState<string>('');
+  const [platformFee, setPlatformFee] = useState<string>('10');
+  const [reportThreshold, setReportThreshold] = useState<string>('25');
+  const [suspensionThreshold, setSuspensionThreshold] = useState<string>('3');
 
   useEffect(() => {
     if (settings) {
@@ -114,7 +114,7 @@ export default function SettingsPage() {
                 </div>
                 <div>
                   <Label htmlFor="currency">Currency</Label>
-                  <Select value={currency} onValueChange={setCurrency}>
+                  <Select value={currency} onValueChange={(value: string | null) => value && setCurrency(value)}>
                     <SelectTrigger id="currency">
                       <SelectValue placeholder="Select Currency" />
                     </SelectTrigger>

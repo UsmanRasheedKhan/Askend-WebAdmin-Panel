@@ -220,7 +220,7 @@ export default function SurveyDetailPage() {
                 </CardContent>
               </Card>
             ) : (
-              questionList.map((question, index) => (
+              questionList.map((question: any, index: number) => (
                 <Card key={question.id}>
                   <CardHeader>
                     <div className="flex items-start justify-between">

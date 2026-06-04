@@ -106,8 +106,24 @@ export const REPORT_THRESHOLDS = {
 // Navigation items
 export const NAVIGATION_ITEMS = [
   { label: 'Dashboard', href: '/dashboard', icon: 'LayoutDashboard' },
-  { label: 'Users', href: '/admin/users', icon: 'Users' },
-  { label: 'Surveys', href: '/admin/surveys', icon: 'FileText' },
+  { 
+    label: 'Users', 
+    href: '/admin/users', 
+    icon: 'Users',
+    submenu: [
+      { label: 'Active Users', href: '/admin/users' },
+      { label: 'Blocked & Suspended', href: '/admin/users/blocked' },
+    ]
+  },
+  { 
+    label: 'Surveys', 
+    href: '/admin/surveys', 
+    icon: 'FileText',
+    submenu: [
+      { label: 'All Surveys', href: '/admin/surveys' },
+      { label: 'Suspended Surveys', href: '/admin/surveys/suspended' },
+    ]
+  },
   { label: 'Reports', href: '/admin/reports', icon: 'AlertCircle' },
   { label: 'Payments', href: '/admin/payments', icon: 'CreditCard' },
   { label: 'Notifications', href: '/admin/notifications', icon: 'Bell' },
