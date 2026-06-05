@@ -18,10 +18,7 @@ export async function GET(request: NextRequest) {
       query = query.eq('user_role', role);
     }
 
-    // Apply search filter
-    if (search) {
-      query = query.or(`full_name.ilike.%${search}%,email.ilike.%${search}%`);
-    }
+    // Search is handled client-side to avoid querying columns that may not exist yet.
 
     // Apply status filter - support multiple statuses separated by commas
     if (status && status !== 'all') {
@@ -47,7 +44,8 @@ export async function GET(request: NextRequest) {
       id: row.user_id || row.id,
       user_id: row.user_id,
       full_name: row.full_name,
-      email: row.email || row.profession || 'N/A',
+      email: row.email || 'N/A',
+      profession: row.profession || 'N/A',
       user_role: row.user_role || 'filler',
       wallet_balance: row.wallet_balance ?? 0,
       created_at: row.created_at || new Date().toISOString(),

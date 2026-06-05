@@ -84,6 +84,7 @@ function UsersPageContent() {
       const haystack = [
         user.full_name,
         user.email,
+        user.profession,
         (user as any).user_id,
         (user as any).id,
       ]
@@ -221,6 +222,7 @@ function UsersPageContent() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Name</TableHead>
+                      <TableHead>Email</TableHead>
                       <TableHead>Profession</TableHead>
                       <TableHead>Role</TableHead>
                       <TableHead>Status</TableHead>
@@ -234,6 +236,7 @@ function UsersPageContent() {
                       <TableRow key={getUserId(user)}>
                         <TableCell className="font-medium">{user.full_name}</TableCell>
                         <TableCell className="text-sm">{user.email}</TableCell>
+                        <TableCell className="text-sm">{user.profession || 'N/A'}</TableCell>
                         <TableCell>
                           <Badge variant="outline">
                             {user.user_role === 'creator' ? 'Creator' : 'Filler'}

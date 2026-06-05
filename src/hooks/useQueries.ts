@@ -340,16 +340,22 @@ export function useSurveyReports(surveyId?: string) {
 }
 
 // Reports Hooks
-export function useReports(params?: PaginationParams) {
+export function useReports(params?: PaginationParams & { status?: string }) {
   return useQuery({
     queryKey: ['reports', params],
     queryFn: async () => {
       let query = supabase.from('reports').select('*', { count: 'exact' });
 
+      if (params?.status && params.status !== 'all') {
+        query = query.eq('status', params.status);
+      }
+
       if (params?.sort_by) {
         query = query.order(params.sort_by, {
           ascending: params.sort_order === 'asc',
         });
+      } else {
+        query = query.order('created_at', { ascending: false });
       }
 
       if (params?.page && params?.limit) {
@@ -361,11 +367,63 @@ export function useReports(params?: PaginationParams) {
 
       if (error) throw error;
 
+      const reports = (data || []) as any[];
+      const surveyIds = Array.from(
+        new Set(
+          reports
+            .map((report) => report.survey_id || report.target_id)
+            .filter(Boolean)
+        )
+      );
+
+      let surveyMap = new Map<string, { id: string; title?: string; user_id?: string }>();
+      let creatorMap = new Map<string, { full_name?: string; email?: string }>();
+
+      if (surveyIds.length > 0) {
+        const { data: surveys } = await supabase
+          .from('surveys')
+          .select('id, title, user_id')
+          .in('id', surveyIds as any);
+
+        const creatorIds = Array.from(new Set((surveys || []).map((survey: any) => survey.user_id).filter(Boolean)));
+
+        if (creatorIds.length > 0) {
+          const { data: creators } = await supabase
+            .from('user_profiles')
+            .select('user_id, full_name, email')
+            .in('user_id', creatorIds as any);
+
+          creatorMap = new Map(
+            (creators || []).map((creator: any) => [String(creator.user_id), creator])
+          );
+        }
+
+        surveyMap = new Map(
+          (surveys || []).map((survey: any) => [String(survey.id), survey])
+        );
+      }
+
       const limit = params?.limit || 10;
       const total_pages = Math.ceil((count || 0) / limit);
 
+      const enrichedReports = reports.map((report: any) => {
+        const surveyId = report.survey_id || report.target_id;
+        const survey = surveyMap.get(String(surveyId));
+        const creator = survey?.user_id ? creatorMap.get(String(survey.user_id)) : undefined;
+
+        return {
+          ...report,
+          survey_id: surveyId,
+          target_id: report.target_id || String(surveyId || ''),
+          report_type: report.report_type || 'survey',
+          survey_title: survey?.title || 'Untitled Survey',
+          creator_name: creator?.full_name || 'Unknown Creator',
+          creator_email: creator?.email || '',
+        };
+      });
+
       return {
-        data: data as Report[],
+        data: enrichedReports as Report[],
         total: count || 0,
         total_pages,
         page: params?.page || 1,
@@ -426,27 +484,52 @@ export function useDashboardAnalytics() {
   return useQuery({
     queryKey: ['dashboard-analytics'],
     queryFn: async () => {
-      // Note: created_at field not available in current schema
-      // Returning placeholder data for chart compatibility
       const today = new Date();
-      const startDate = new Date(today);
-      startDate.setDate(today.getDate() - 6);
-
-      const dateMap = Array.from({ length: 7 }).map((_, idx) => {
-        const date = new Date(startDate);
-        date.setDate(startDate.getDate() + idx);
-        const label = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const monthBuckets = Array.from({ length: 6 }).map((_, idx) => {
+        const date = new Date(today.getFullYear(), today.getMonth() - (5 - idx), 1);
         return {
-          label,
+          key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
+          label: date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
           users: 0,
           surveys: 0,
           revenue: 0,
         };
       });
 
+      try {
+        const [usersResult, revenueResult] = await Promise.all([
+          supabase.from('user_profiles').select('*'),
+          supabase.from('transactions').select('created_at, amount').eq('status', 'completed'),
+        ]);
+
+        if (usersResult.error) throw usersResult.error;
+        if (revenueResult.error) throw revenueResult.error;
+
+        const bucketsByKey = new Map(monthBuckets.map((bucket) => [bucket.key, bucket]));
+
+        (usersResult.data || []).forEach((row: any) => {
+          const timestamp = row.profile_completed_at || row.created_at;
+          if (!timestamp) return;
+          const date = new Date(timestamp);
+          const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+          const bucket = bucketsByKey.get(key);
+          if (bucket) bucket.users += 1;
+        });
+
+        (revenueResult.data || []).forEach((row: any) => {
+          if (!row.created_at) return;
+          const date = new Date(row.created_at);
+          const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+          const bucket = bucketsByKey.get(key);
+          if (bucket) bucket.revenue += Number(row.amount || 0);
+        });
+      } catch (error) {
+        // Keep the chart usable even if one of the reads is unavailable.
+      }
+
       return {
-        userGrowthData: dateMap.map(({ label, users }) => ({ date: label, users })),
-        revenueData: dateMap.map(({ label, revenue }) => ({ date: label, revenue })),
+        userGrowthData: monthBuckets.map(({ label, users }) => ({ date: label, users })),
+        revenueData: monthBuckets.map(({ label, revenue }) => ({ date: label, revenue })),
       };
     },
   });
@@ -609,6 +692,7 @@ export function useDownSurveyMutation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['surveys'] });
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
     },
   });
@@ -628,6 +712,7 @@ export function useRestoreSurveyMutation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['surveys'] });
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
     },
   });

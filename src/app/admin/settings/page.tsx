@@ -88,10 +88,9 @@ export default function SettingsPage() {
 
         {/* Tabs */}
         <Tabs defaultValue="general" className="w-full">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="general">General</TabsTrigger>
             <TabsTrigger value="moderation">Moderation</TabsTrigger>
-            <TabsTrigger value="payment">Payment</TabsTrigger>
             <TabsTrigger value="admin">Admin</TabsTrigger>
           </TabsList>
 
@@ -164,47 +163,6 @@ export default function SettingsPage() {
                     min="1"
                   />
                   <p className="text-sm text-muted-foreground mt-1">Creator will be auto-suspended after this many downed surveys (default: 3)</p>
-                </div>
-                <Button 
-                  onClick={handleSaveSettings}
-                  disabled={updateSettingsMutation.isPending}
-                >
-                  {updateSettingsMutation.isPending ? 'Saving...' : 'Save Changes'}
-                </Button>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* Payment Settings */}
-          <TabsContent value="payment" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Payment Configuration</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <Label htmlFor="stripe-key">Stripe Public Key</Label>
-                  <Input
-                    id="stripe-key"
-                    type="password"
-                    placeholder="pk_live_..."
-                    value={stripeKey}
-                    onChange={(e) => setStripeKey(e.target.value)}
-                  />
-                  <p className="text-sm text-muted-foreground mt-1">Your public Stripe key for payment processing</p>
-                </div>
-                <div>
-                  <Label htmlFor="platform-fee">Platform Fee (%)</Label>
-                  <Input
-                    id="platform-fee"
-                    type="number"
-                    value={platformFee}
-                    onChange={(e) => setPlatformFee(e.target.value)}
-                    step="0.1"
-                    min="0"
-                    max="100"
-                  />
-                  <p className="text-sm text-muted-foreground mt-1">Percentage fee charged on survey rewards (default: 10%)</p>
                 </div>
                 <Button 
                   onClick={handleSaveSettings}

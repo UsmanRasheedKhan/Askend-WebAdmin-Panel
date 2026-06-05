@@ -18,13 +18,11 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/store/auth';
-import { usePlatformSettings } from '@/hooks/useQueries';
+import { useAdminUser, usePlatformSettings } from '@/hooks/useQueries';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -43,6 +41,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuthStore();
   const { data: settings } = usePlatformSettings();
+  const { data: adminUser } = useAdminUser(user?.id);
   const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({});
   
   const platformName = settings?.platform_name || 'Survey Admin';
@@ -53,6 +52,8 @@ export function Sidebar() {
     .join('')
     .slice(0, 2)
     .toUpperCase();
+  const displayName = adminUser?.email || user?.email || 'Admin';
+  const displayRole = adminUser?.role || 'admin';
 
   const toggleMenu = (href: string) => {
     setExpandedMenus((prev) => ({
@@ -152,8 +153,8 @@ export function Sidebar() {
                   </AvatarFallback>
                 </Avatar>
                 <div className="flex flex-col items-start text-xs">
-                  <span className="font-medium text-foreground">{user?.full_name}</span>
-                  <span className="text-muted-foreground">{user?.role}</span>
+                  <span className="font-medium text-foreground">{displayName}</span>
+                  <span className="text-muted-foreground capitalize">{displayRole}</span>
                 </div>
               </div>
               <ChevronDown className="h-4 w-4" />
@@ -161,11 +162,6 @@ export function Sidebar() {
           </DropdownMenuTrigger>
 
           <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel>My Account</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem>Profile Settings</DropdownMenuItem>
-            <DropdownMenuItem>Change Password</DropdownMenuItem>
-            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={logout}>
               <LogOut className="mr-2 h-4 w-4" />
               Logout

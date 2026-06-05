@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo, useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -15,12 +16,68 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { usePayments, usePlatformSettings } from '@/hooks/useQueries';
 import { formatDate, formatCurrency } from '@/utils';
-import { Search } from 'lucide-react';
+import { toast } from 'sonner';
 
 export default function PaymentsPage() {
   const { data, isLoading } = usePayments({ page: 1, limit: 10 });
   const { data: settings } = usePlatformSettings();
   const transactions = data?.transactions || [];
+  const [userId, setUserId] = useState('');
+  const [amount, setAmount] = useState('10');
+  const [description, setDescription] = useState('Survey payment');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [isCreatingCheckout, setIsCreatingCheckout] = useState(false);
+
+  const currency = (settings?.currency || 'USD').toLowerCase();
+
+  const checkoutHint = useMemo(() => {
+    return 'Stripe Checkout uses STRIPE_SECRET_KEY on the server. The saved key in admin settings is the publishable key used for configuration/display.';
+  }, []);
+
+  const handleCreateCheckout = async () => {
+    if (!userId.trim()) {
+      toast.error('Enter a creator user ID first.');
+      return;
+    }
+
+    const numericAmount = Number(amount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      toast.error('Enter a valid amount greater than 0.');
+      return;
+    }
+
+    setIsCreatingCheckout(true);
+
+    try {
+      const response = await fetch('/api/payments/stripe/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: userId.trim(),
+          amount: numericAmount,
+          description: description.trim(),
+          customerEmail: customerEmail.trim(),
+          currency,
+        }),
+      });
+
+      const payload = await response.json();
+
+      if (!response.ok) {
+        throw new Error(payload?.error || 'Unable to create checkout session');
+      }
+
+      if (!payload?.url) {
+        throw new Error('Stripe did not return a checkout URL');
+      }
+
+      window.location.href = payload.url;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to create checkout session');
+    } finally {
+      setIsCreatingCheckout(false);
+    }
+  };
 
   return (
     <DashboardLayout>
@@ -30,6 +87,39 @@ export default function PaymentsPage() {
           <h1 className="text-3xl font-bold tracking-tight">Payment Management</h1>
           <p className="text-muted-foreground">Manage transactions, withdrawals, and revenue.</p>
         </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Stripe Checkout</CardTitle>
+            <CardDescription>
+              Create a live Stripe Checkout session and record the completed payment through the webhook.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Creator User ID</label>
+              <Input value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="Paste creator user_id" />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Amount</label>
+              <Input value={amount} onChange={(e) => setAmount(e.target.value)} type="number" min="1" step="0.01" />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Customer Email</label>
+              <Input value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} type="email" placeholder="optional@example.com" />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Description</label>
+              <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Payment description" />
+            </div>
+            <div className="md:col-span-2 xl:col-span-4 flex items-center justify-between gap-3 flex-wrap">
+              <p className="text-xs text-muted-foreground">{checkoutHint}</p>
+              <Button onClick={handleCreateCheckout} disabled={isCreatingCheckout}>
+                {isCreatingCheckout ? 'Creating Checkout...' : 'Start Stripe Checkout'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Stats */}
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">

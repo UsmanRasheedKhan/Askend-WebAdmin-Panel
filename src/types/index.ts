@@ -21,6 +21,7 @@ export interface SurveyUser {
   id: string;
   email: string;
   full_name: string;
+  profession?: string;
   phone?: string;
   user_role: 'creator' | 'filler';
   wallet_balance: number;
@@ -74,9 +75,13 @@ export interface SurveyResponse {
 // Report Types
 export interface Report {
   id: string;
-  report_type: 'survey' | 'user';
-  target_id: string;
+  report_type?: 'survey' | 'user';
+  target_id?: string;
+  survey_id?: string | number;
   reporter_id: string;
+  survey_title?: string;
+  creator_name?: string;
+  creator_email?: string;
   reason: string;
   description: string;
   attachments?: string[];

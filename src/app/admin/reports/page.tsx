@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { usePlatformSettings, useReports, useUpdateReportStatusMutation } from '@/hooks/useQueries';
+import { useDownSurveyMutation, usePlatformSettings, useReports, useUpdateReportStatusMutation } from '@/hooks/useQueries';
 import { formatDate } from '@/utils';
 import { MoreVertical, Search } from 'lucide-react';
 import { toast } from 'sonner';
@@ -29,10 +29,16 @@ import { PAGINATION_LIMITS } from '@/constants';
 
 export default function ReportsPage() {
   const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'reviewed' | 'dismissed' | 'action_taken'>('all');
   const [selectedReport, setSelectedReport] = useState<any>(null);
-  const { data, isLoading } = useReports({ page, limit: PAGINATION_LIMITS.DEFAULT });
+  const { data, isLoading } = useReports({
+    page,
+    limit: PAGINATION_LIMITS.DEFAULT,
+    status: statusFilter === 'all' ? undefined : statusFilter,
+  });
   const { data: settings } = usePlatformSettings();
   const updateReportStatusMutation = useUpdateReportStatusMutation();
+  const downSurveyMutation = useDownSurveyMutation();
 
   const reportThreshold = settings?.report_threshold ?? 25;
   const suspensionThreshold = settings?.suspension_threshold ?? 3;
@@ -44,9 +50,47 @@ export default function ReportsPage() {
     action_taken: 'bg-green-100 text-green-800 dark:bg-green-900/20',
   };
 
-  const typeColors: Record<string, string> = {
-    survey: 'bg-purple-100 text-purple-800 dark:bg-purple-900/20',
-    user: 'bg-orange-100 text-orange-800 dark:bg-orange-900/20',
+  const formatReportStatus = (status?: string) => {
+    if (!status) return 'Unknown';
+    const label = status.replace(/_/g, ' ');
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  };
+
+  const visibleReports = useMemo(() => data?.data || [], [data]);
+
+  const openWarningEmail = (report: any) => {
+    if (!report?.creator_email) {
+      toast.error('Creator email is not available for this survey.');
+      return;
+    }
+
+    const subject = encodeURIComponent(`Warning regarding your survey: ${report.survey_title || 'Survey'}`);
+    const body = encodeURIComponent(
+      `Hello ${report.creator_name || 'Creator'},\n\nYour survey "${report.survey_title || 'Survey'}" has been reported. Please review it and take any required action.\n\nReport ID: ${report.id}\nSurvey ID: ${report.survey_id || report.target_id}`
+    );
+
+    window.location.href = `mailto:${report.creator_email}?subject=${subject}&body=${body}`;
+  };
+
+  const handleDownSurvey = (report: any) => {
+    const surveyId = String(report.survey_id || report.target_id || '');
+    if (!surveyId) {
+      toast.error('Unable to determine survey for this report.');
+      return;
+    }
+
+    downSurveyMutation.mutate(surveyId, {
+      onSuccess: () => {
+        updateReportStatusMutation.mutate(
+          { reportId: report.id, status: 'action_taken' },
+          {
+            onSuccess: () => toast.success('Survey downed and report marked action taken'),
+            onError: (error) => toast.error(error instanceof Error ? error.message : 'Unable to update report'),
+          }
+        );
+      },
+      onError: (error) => toast.error(error instanceof Error ? error.message : 'Unable to down survey'),
+    });
   };
 
   return (
@@ -73,10 +117,21 @@ export default function ReportsPage() {
             <CardTitle className="text-lg">Filters</CardTitle>
           </CardHeader>
           <CardContent className="flex gap-2 flex-wrap">
-            <Button variant={page === 1 ? 'default' : 'outline'}>Pending</Button>
-            <Button variant="outline">Reviewed</Button>
-            <Button variant="outline">Dismissed</Button>
-            <Button variant="outline">Action Taken</Button>
+            <Button variant={statusFilter === 'all' ? 'default' : 'outline'} onClick={() => { setStatusFilter('all'); setPage(1); }}>
+              All
+            </Button>
+            <Button variant={statusFilter === 'pending' ? 'default' : 'outline'} onClick={() => { setStatusFilter('pending'); setPage(1); }}>
+              Pending
+            </Button>
+            <Button variant={statusFilter === 'reviewed' ? 'default' : 'outline'} onClick={() => { setStatusFilter('reviewed'); setPage(1); }}>
+              Reviewed
+            </Button>
+            <Button variant={statusFilter === 'dismissed' ? 'default' : 'outline'} onClick={() => { setStatusFilter('dismissed'); setPage(1); }}>
+              Dismissed
+            </Button>
+            <Button variant={statusFilter === 'action_taken' ? 'default' : 'outline'} onClick={() => { setStatusFilter('action_taken'); setPage(1); }}>
+              Action Taken
+            </Button>
           </CardContent>
         </Card>
 
@@ -102,29 +157,28 @@ export default function ReportsPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Target</TableHead>
-                      <TableHead>Type</TableHead>
+                      <TableHead>Survey</TableHead>
                       <TableHead>Reason</TableHead>
-                      <TableHead>Reporter</TableHead>
+                      <TableHead>Creator</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Date</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {data?.data?.map((report) => (
+                    {visibleReports.map((report) => (
                       <TableRow key={report.id}>
-                        <TableCell className="font-medium">{report.target_id}</TableCell>
-                        <TableCell>
-                          <Badge className={typeColors[report.report_type]}>
-                            {report.report_type.charAt(0).toUpperCase() + report.report_type.slice(1)}
-                          </Badge>
+                        <TableCell className="font-medium">
+                          <div className="space-y-1">
+                            <div>{report.survey_title || report.target_id || 'Untitled Survey'}</div>
+                            <div className="text-xs text-muted-foreground">{report.creator_name || 'Unknown Creator'}</div>
+                          </div>
                         </TableCell>
                         <TableCell className="text-sm">{report.reason}</TableCell>
-                        <TableCell className="text-sm">User</TableCell>
+                        <TableCell className="text-sm">{report.creator_name || 'Unknown Creator'}</TableCell>
                         <TableCell>
-                          <Badge className={statusColors[report.status]}>
-                            {report.status.replace(/_/g, ' ').charAt(0).toUpperCase() + report.status.slice(1).replace(/_/g, ' ')}
+                          <Badge className={statusColors[report.status] || 'bg-muted text-muted-foreground'}>
+                            {formatReportStatus(report.status)}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-sm">{formatDate(report.created_at)}</TableCell>
@@ -139,20 +193,12 @@ export default function ReportsPage() {
                               <DropdownMenuItem onClick={() => setSelectedReport(report)}>
                                 View Details
                               </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => toast(`Warning sent for report ${report.id}`)}>
+                              <DropdownMenuItem onClick={() => openWarningEmail(report)}>
                                 Send Warning
                               </DropdownMenuItem>
                               <DropdownMenuItem
                                 className="text-red-600"
-                                onClick={() =>
-                                  updateReportStatusMutation.mutate(
-                                    { reportId: report.id, status: 'action_taken' },
-                                    {
-                                      onSuccess: () => toast.success('Report marked action taken'),
-                                      onError: (error) => toast.error(error instanceof Error ? error.message : 'Unable to update report'),
-                                    }
-                                  )
-                                }
+                                onClick={() => handleDownSurvey(report)}
                               >
                                 Down Content
                               </DropdownMenuItem>
@@ -214,22 +260,27 @@ export default function ReportsPage() {
                     <p className="text-sm text-muted-foreground">{selectedReport.id}</p>
                   </div>
                   <div>
-                    <p className="text-sm font-medium">Type</p>
-                    <Badge className={typeColors[selectedReport.report_type]}>
-                      {selectedReport.report_type}
+                    <p className="text-sm font-medium">Status</p>
+                    <Badge className={statusColors[selectedReport.status] || 'bg-muted text-muted-foreground'}>
+                      {formatReportStatus(selectedReport.status)}
                     </Badge>
                   </div>
                   <div>
-                    <p className="text-sm font-medium">Status</p>
-                    <Badge className={statusColors[selectedReport.status]}>
-                      {selectedReport.status}
-                    </Badge>
+                    <p className="text-sm font-medium">Survey</p>
+                    <p className="text-sm text-muted-foreground">{selectedReport.survey_title || selectedReport.target_id || 'Untitled Survey'}</p>
                   </div>
                   <div>
                     <p className="text-sm font-medium">Date</p>
                     <p className="text-sm text-muted-foreground">
                       {formatDate(selectedReport.created_at)}
                     </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium">Creator</p>
+                    <p className="text-sm text-muted-foreground">{selectedReport.creator_name || 'Unknown Creator'}</p>
+                    {selectedReport.creator_email && (
+                      <p className="text-xs text-muted-foreground">{selectedReport.creator_email}</p>
+                    )}
                   </div>
                 </div>
 
@@ -243,12 +294,29 @@ export default function ReportsPage() {
                   <p className="text-sm text-muted-foreground">{selectedReport.description}</p>
                 </div>
 
-                <div className="flex gap-2">
-                  <Button size="sm">Send Warning</Button>
-                  <Button size="sm" variant="outline" className="text-red-600">
-                    Suspend Account
+                <div className="flex gap-2 flex-wrap">
+                  <Button size="sm" onClick={() => openWarningEmail(selectedReport)}>
+                    Send Warning
                   </Button>
-                  <Button size="sm" variant="outline">
+                  <Button size="sm" variant="outline" className="text-red-600" onClick={() => handleDownSurvey(selectedReport)}>
+                    Down Survey
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      updateReportStatusMutation.mutate(
+                        { reportId: selectedReport.id, status: 'dismissed' },
+                        {
+                          onSuccess: () => {
+                            toast.success('Report dismissed');
+                            setSelectedReport(null);
+                          },
+                          onError: (error) => toast.error(error instanceof Error ? error.message : 'Unable to update report'),
+                        }
+                      )
+                    }
+                  >
                     Dismiss Report
                   </Button>
                 </div>
