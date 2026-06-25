@@ -33,7 +33,8 @@ export async function GET(request: NextRequest) {
       { count: pendingReports },
       { data: revenueData },
       { count: pendingWithdrawalsCount },
-      { data: userProfileRows },
+      { count: blockedUsersCount },
+      { count: todaysSignupsCount },
       { count: todaysSurveys },
       { count: todaysResponses },
     ] = await Promise.all([
@@ -45,9 +46,10 @@ export async function GET(request: NextRequest) {
       supabase.from('report_notifications').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
       supabase.from('transactions').select('amount').eq('status', 'completed').limit(1000),
       supabase.from('withdrawals').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-      supabase.from('user_profiles').select('profile_completed_at, created_at'),
+      supabase.from('user_profiles').select('id', { count: 'exact', head: true }).neq('status', 'active'),
+      supabase.from('user_profiles').select('id', { count: 'exact', head: true }).gte('profile_completed_at', todayIso),
       supabase.from('surveys').select('id', { count: 'exact', head: true }).gte('created_at', todayIso),
-      supabase.from('survey_responses').select('id', { count: 'exact', head: true }).gte('created_at', todayIso),
+      supabase.from('survey_responses').select('id', { count: 'exact', head: true }).gte('completed_at', todayIso),
     ]);
 
     stats.total_users = Number(totalUsers) || 0;
@@ -58,11 +60,8 @@ export async function GET(request: NextRequest) {
     stats.pending_reports = Number(pendingReports) || 0;
     stats.total_revenue = (revenueData || []).reduce((sum: number, t: any) => sum + Number(t.amount || 0), 0);
     stats.withdrawals_pending = Number(pendingWithdrawalsCount) || 0;
-    stats.todays_signups = (userProfileRows || []).filter((row: any) => {
-      const timestamp = row.profile_completed_at || row.created_at;
-      if (!timestamp) return false;
-      return new Date(timestamp) >= todayStart;
-    }).length;
+    stats.blocked_users = Number(blockedUsersCount) || 0;
+    stats.todays_signups = Number(todaysSignupsCount) || 0;
     stats.todays_surveys = Number(todaysSurveys) || 0;
     stats.todays_responses = Number(todaysResponses) || 0;
 

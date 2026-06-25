@@ -109,7 +109,6 @@ export default function SuspendedSurveysPage() {
                       <TableHead>Responses</TableHead>
                       <TableHead>Reward</TableHead>
                       <TableHead>Suspended Date</TableHead>
-                      <TableHead>Reports</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -148,7 +147,6 @@ export default function SuspendedSurveysPage() {
                           <TableCell className="text-sm">
                             {survey.created_at ? formatDate(survey.created_at) : '-'}
                           </TableCell>
-                          <TableCell className="text-center">{survey.total_reports}</TableCell>
                           <TableCell className="text-right">
                             <DropdownMenu>
                               <DropdownMenuTrigger>
@@ -162,9 +160,6 @@ export default function SuspendedSurveysPage() {
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => router.push(`/admin/surveys/${survey.id}/responses`)}>
                                   View Responses
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => router.push(`/admin/surveys/${survey.id}/reports`)}>
-                                  View Reports
                                 </DropdownMenuItem>
                                 {survey.status === 'downed' && (
                                   <DropdownMenuItem

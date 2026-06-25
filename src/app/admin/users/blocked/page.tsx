@@ -224,9 +224,6 @@ export default function BlockedUsersPage() {
                               <DropdownMenuItem onClick={() => router.push(`/admin/users/${getUserId(user)}`)}>
                                 View Profile
                               </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => toast(`Reviewing reports for ${user.full_name}`)}>
-                                View Reports
-                              </DropdownMenuItem>
                               {user.status === 'blocked' && (
                                 <DropdownMenuItem
                                   className="text-green-600"

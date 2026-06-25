@@ -227,7 +227,6 @@ function UsersPageContent() {
                       <TableHead>Role</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Wallet</TableHead>
-                      <TableHead>Reports</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -248,7 +247,6 @@ function UsersPageContent() {
                           </Badge>
                         </TableCell>
                         <TableCell>{formatCurrency(user.wallet_balance, settings?.currency)}</TableCell>
-                        <TableCell className="text-center">{user.total_reports || 0}</TableCell>
                         <TableCell className="text-right">
                           <DropdownMenu>
                             <DropdownMenuTrigger>
@@ -260,9 +258,7 @@ function UsersPageContent() {
                               <DropdownMenuItem onClick={() => router.push(`/admin/users/${getUserId(user)}`)}>
                                 View Profile
                               </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => toast(`Reviewing reports for ${user.full_name}`)}>
-                                View Reports
-                              </DropdownMenuItem>
+
                               {user.status === 'active' && (
                                 <>
                                   <DropdownMenuItem className="text-red-600" onClick={() => handleUserStatusChange(user, 'blocked')}>

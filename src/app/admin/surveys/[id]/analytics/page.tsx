@@ -205,16 +205,10 @@ export default function SurveyAnalyticsPage() {
             <CardTitle>Survey Information</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div>
                 <p className="text-sm text-muted-foreground">Created</p>
                 <p className="text-base font-medium mt-1">{formatDate(survey.created_at)}</p>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Published</p>
-                <p className="text-base font-medium mt-1">
-                  {survey.published_at ? formatDate(survey.published_at) : 'Not published'}
-                </p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Status</p>
@@ -228,10 +222,7 @@ export default function SurveyAnalyticsPage() {
                 <p className="text-sm text-muted-foreground">Questions</p>
                 <p className="text-base font-medium mt-1">{questions?.length || 0}</p>
               </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Reports</p>
-                <p className="text-base font-medium mt-1">{survey.total_reports}</p>
-              </div>
+
             </div>
           </CardContent>
         </Card>

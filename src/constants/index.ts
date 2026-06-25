@@ -125,7 +125,6 @@ export const NAVIGATION_ITEMS = [
     ]
   },
   { label: 'Reports', href: '/admin/reports', icon: 'AlertCircle' },
-  { label: 'Notifications', href: '/admin/notifications', icon: 'Bell' },
   { label: 'Settings', href: '/admin/settings', icon: 'Settings' },
 ] as const;
 

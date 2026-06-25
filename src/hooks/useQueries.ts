@@ -234,11 +234,13 @@ export function useSurveyDetail(surveyId: string) {
       const result = { ...survey } as any;
       result.creator_name = creatorProfile?.full_name || 'Unknown Creator';
       result.creator_email = creatorProfile?.email || '';
-      result.responses_count =
-        (survey as any).responses_colleted ??
-        (survey as any).responses_collected ??
-        (survey as any).total_responses_collected ??
-        0;
+      
+      const { count: responseCount } = await supabase
+        .from('survey_responses')
+        .select('id', { count: 'exact', head: true })
+        .eq('survey_id', idValue);
+
+      result.responses_count = responseCount || 0;
 
       // survey_questions is the column name for JSONB questions
       const questionsData = result.survey_questions || result.questions;
@@ -266,6 +268,19 @@ export function useSurveyDetail(surveyId: string) {
       if (!Array.isArray(result.questions)) {
         result.questions = [];
       }
+
+      // Normalize question fields
+      result.questions = result.questions.map((q: any) => ({
+        id: q.id || Math.random().toString(36).substr(2, 9),
+        question_text: q.question_text || q.questionText || q.text || q.title || '',
+        question_type: q.question_type || q.questionType || q.type || 'text',
+        options: Array.isArray(q.options)
+          ? q.options
+          : typeof q.options === 'object' && q.options !== null
+            ? Object.values(q.options)
+            : q.choices || [],
+        required: q.required ?? q.isRequired ?? true
+      }));
 
       return result as Survey;
     },
@@ -433,7 +448,6 @@ export function useReports(params?: PaginationParams & { status?: string }) {
   });
 }
 
-// Dashboard Stats Hook
 export function useDashboardStats() {
   return useQuery({
     queryKey: ['dashboard-stats'],
@@ -450,16 +464,22 @@ export function useDashboardStats() {
         { count: creators },
         { count: fillers },
         { count: blockedUsers },
-        { count: pendingWithdrawals }
+        { count: pendingWithdrawals },
+        { count: todaysSignups },
+        { count: todaysSurveys },
+        { count: todaysResponses },
       ] = await Promise.all([
-        supabase.from('user_profiles').select('*', { count: 'exact', head: true }),
-        supabase.from('surveys').select('*', { count: 'exact', head: true }).eq('status', 'published'),
-        supabase.from('reports').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+        supabase.from('user_profiles').select('id', { count: 'exact', head: true }),
+        supabase.from('surveys').select('id', { count: 'exact', head: true }).eq('status', 'published'),
+        supabase.from('reports').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
         supabase.from('transactions').select('amount').eq('status', 'completed'),
-        supabase.from('user_profiles').select('*', { count: 'exact', head: true }).eq('user_role', 'creator'),
-        supabase.from('user_profiles').select('*', { count: 'exact', head: true }).eq('user_role', 'filler'),
-        supabase.from('user_profiles').select('*', { count: 'exact', head: true }).neq('status', 'active'),
-        supabase.from('withdrawals').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+        supabase.from('user_profiles').select('id', { count: 'exact', head: true }).eq('user_role', 'creator'),
+        supabase.from('user_profiles').select('id', { count: 'exact', head: true }).eq('user_role', 'filler'),
+        supabase.from('user_profiles').select('id', { count: 'exact', head: true }).neq('status', 'active'),
+        supabase.from('withdrawals').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+        supabase.from('user_profiles').select('id', { count: 'exact', head: true }).gte('profile_completed_at', todayIso),
+        supabase.from('surveys').select('id', { count: 'exact', head: true }).gte('created_at', todayIso),
+        supabase.from('survey_responses').select('id', { count: 'exact', head: true }).gte('completed_at', todayIso),
       ]);
 
       const totalRevenue = transactions?.reduce((sum, tx) => sum + Number(tx.amount || 0), 0) || 0;
@@ -473,8 +493,9 @@ export function useDashboardStats() {
         total_fillers: fillers || 0,
         blocked_users: blockedUsers || 0,
         withdrawals_pending: pendingWithdrawals || 0,
-        todays_signups: 0, 
-        todays_surveys: 0,
+        todays_signups: todaysSignups || 0,
+        todays_surveys: todaysSurveys || 0,
+        todays_responses: todaysResponses || 0,
       } as any;
     },
   });
@@ -795,13 +816,13 @@ export function useSurveyQuestions(surveyId?: string) {
       if (!surveyId) return [];
       const { data, error } = await supabase
         .from('surveys')
-        .select('survey_questions, questions')
+        .select('questions')
         .eq('id', isNumericId(surveyId) ? Number(surveyId) : surveyId)
         .single();
       
       if (error) throw error;
       
-      let questions = data?.survey_questions || data?.questions || [];
+      let questions = data?.questions || [];
 
       if (questions && typeof questions === 'object' && !Array.isArray(questions)) {
         const nested = questions as { questions?: unknown; items?: unknown };
@@ -829,10 +850,14 @@ export function useSurveyQuestions(surveyId?: string) {
       // Normalize field names (text vs question_text, type vs question_type)
       return questions.map((q: any) => ({
         id: q.id || Math.random().toString(36).substr(2, 9),
-        question_text: q.question_text || q.text || q.title || '',
-        question_type: q.question_type || q.type || 'text',
-        options: q.options || q.choices || [],
-        required: q.required ?? true
+        question_text: q.question_text || q.questionText || q.text || q.title || '',
+        question_type: q.question_type || q.questionType || q.type || 'text',
+        options: Array.isArray(q.options)
+          ? q.options
+          : typeof q.options === 'object' && q.options !== null
+            ? Object.values(q.options)
+            : q.choices || [],
+        required: q.required ?? q.isRequired ?? true
       })) as any[];
     },
     enabled: !!surveyId,
@@ -948,6 +973,60 @@ export function useUpdateSettingsMutation() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['platform-settings'] });
+    },
+  });
+}
+
+// Fetch all admin users
+export function useAdminUsers() {
+  return useQuery({
+    queryKey: ['admin-users'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('admin_users')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data as AdminUser[];
+    },
+  });
+}
+
+// Create another admin user
+export function useCreateAdminUserMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ email, password, name, role }: any) => {
+      const res = await fetch('/api/admin/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, name, role }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Failed to create admin user');
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+  });
+}
+
+// Fetch realtime alerts
+export function useRealtimeAlerts() {
+  return useQuery({
+    queryKey: ['realtime-alerts'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('realtime_alerts')
+        .select('*')
+        .order('timestamp', { ascending: false })
+        .limit(10);
+      if (error) throw error;
+      return data || [];
     },
   });
 }

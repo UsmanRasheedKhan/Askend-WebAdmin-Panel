@@ -96,7 +96,7 @@ export default function SurveyDetailPage() {
         </div>
 
         {/* Quick Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card>
             <CardContent className="pt-6">
               <div className="text-sm text-muted-foreground">Responses</div>
@@ -123,23 +123,12 @@ export default function SurveyDetailPage() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardContent className="pt-6">
-              <div className="text-sm text-muted-foreground">Reports</div>
-              <div className="text-2xl font-bold mt-2">{survey.total_reports}</div>
-              <Button variant="link" size="sm" className="p-0 mt-2" onClick={() => router.push(`/admin/surveys/${survey.id}/reports`)}>
-                View Reports →
-              </Button>
-            </CardContent>
-          </Card>
+
 
           <Card>
             <CardContent className="pt-6">
               <div className="text-sm text-muted-foreground">Created</div>
               <div className="text-lg font-semibold mt-2">{formatDate(survey.created_at)}</div>
-              {survey.published_at && (
-                <div className="text-xs text-muted-foreground mt-2">Published: {formatDate(survey.published_at)}</div>
-              )}
             </CardContent>
           </Card>
         </div>
@@ -281,14 +270,7 @@ export default function SurveyDetailPage() {
                   View Analytics
                 </Button>
 
-                <Button
-                  variant="outline"
-                  className="w-full justify-start"
-                  onClick={() => router.push(`/admin/surveys/${survey.id}/reports`)}
-                >
-                  <AlertCircle className="h-4 w-4 mr-2" />
-                  View Reports ({survey.total_reports})
-                </Button>
+
 
                 <div className="pt-4 border-t">
                   {survey.status !== 'downed' ? (

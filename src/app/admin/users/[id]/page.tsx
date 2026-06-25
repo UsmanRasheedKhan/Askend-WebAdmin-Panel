@@ -196,10 +196,7 @@ export default function UserProfilePage() {
                 <p className="text-sm text-muted-foreground">Status</p>
                 <p className="text-base font-medium">{statusLabel}</p>
               </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Total Reports</p>
-                <p className="text-base font-medium">{user.total_reports}</p>
-              </div>
+
               <div>
                 <p className="text-sm text-muted-foreground">Suspended Until</p>
                 <p className="text-base font-medium">
